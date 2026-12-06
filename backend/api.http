@@ -109,6 +109,31 @@ Accept: application/json
 DELETE {{baseUrl}}/orders/999
 Accept: application/json
 
+###
+
+###############################################################################
+### QUERY LANJUTAN PRISMA (POIN 6: STATISTIK COUNT & FILTER WHERE)
+###############################################################################
+
+### 11. GET ORDER STATS (STATISTIK COUNT & AGGREGATE)
+# Mengambil total pesanan, jumlah per status, dan total nominal belanja dari PostgreSQL
+GET {{baseUrl}}/orders/stats
+Accept: application/json
+
+###
+
+### 12. GET FILTER ORDERS BY STATUS (QUERY WHERE)
+# Menyaring daftar pesanan berdasarkan status (Diproses / Dikirim / Selesai)
+GET {{baseUrl}}/orders/filter?status=Diproses
+Accept: application/json
+
+###
+
+### 13. GET FILTER ORDERS BY KEYWORD (QUERY WHERE + CONTAINS)
+# Mencari pesanan berdasarkan kata kunci nama produk / nama pemesan
+GET {{baseUrl}}/orders/filter?keyword=Kaos
+Accept: application/json
+
 
 ###############################################################################
 ### PENGUJIAN ENDPOINT KATALOG PRODUK (PRODUCTS)

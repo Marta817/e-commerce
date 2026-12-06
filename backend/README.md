@@ -1,31 +1,37 @@
-# Backend Storeku (NestJS)
+# Backend Storeku (NestJS + Prisma + PostgreSQL)
 
-Backend aplikasi Storeku dibangun menggunakan framework **NestJS** dengan arsitektur MVC (Module, Controller, Service, DTO, Entity).
+Backend aplikasi e-commerce Storeku menggunakan NestJS dengan database PostgreSQL dan Prisma ORM.
 
-## Resource Utama
-1. **Orders (`/orders`)**: Entitas utama aktivitas pembeli (pesanan belanja).
-   - `GET /orders` - Mengambil seluruh daftar pesanan.
-   - `GET /orders/:id` - Mengambil detail pesanan berdasarkan ID.
-   - `POST /orders` - Membuat pesanan baru (validasi DTO & pengecekan duplikasi).
-   - `PATCH /orders/:id` - Memperbarui alamat pengiriman atau catatan pesanan.
-   - `DELETE /orders/:id` - Membatalkan pesanan.
-2. **Products (`/products`)**: Katalog produk fashion dan lifestyle toko.
+## Daftar Endpoint
 
-## Fitur Teknis
-- **CORS Aktif**: Mengizinkan akses request dari frontend Vite.
-- **Global ValidationPipe**: Memvalidasi seluruh payload DTO secara otomatis.
-- **Built-in Exceptions**: `NotFoundException` (404), `ConflictException` (409), dan `BadRequestException` (400).
-- **REST Client Testing**: File pengujian lengkap tersedia di `api.http`.
+1. **Orders (`/orders`)**
+   - `GET /orders` - Ambil semua pesanan
+   - `GET /orders/:id` - Ambil detail pesanan berdasarkan ID
+   - `POST /orders` - Buat pesanan baru (validasi DTO & cek pesanan duplikat)
+   - `PATCH /orders/:id` - Ubah alamat atau catatan pesanan
+   - `DELETE /orders/:id` - Batalkan pesanan
+   - `GET /orders/stats` - Statistik jumlah pesanan dan total belanja (`count` & `aggregate`)
+   - `GET /orders/filter?status=...&keyword=...` - Filter pesanan berdasarkan status/kata kunci (`where`)
+
+2. **Products (`/products`)**
+   - CRUD katalog produk Storeku (`GET`, `POST`, `PATCH`, `DELETE`)
 
 ## Cara Menjalankan
-1. Install dependensi:
+
+1. Install package:
    ```bash
    npm install
    ```
-2. Jalankan server backend:
+2. Salin `.env.example` menjadi `.env`, lalu sesuaikan `DATABASE_URL` PostgreSQL lokal.
+3. Jalankan migrasi, generate client, dan seed data awal:
+   ```bash
+   npx prisma migrate dev
+   npx prisma generate
+   npx prisma db seed
+   ```
+4. Jalankan server:
    ```bash
    npm run dev
    ```
-   *(atau `npm run start:dev`)*
 
-Backend berjalan di alamat: `http://localhost:3000`.
+Server berjalan di `http://localhost:3000`. File pengujian REST Client ada di `api.http`.

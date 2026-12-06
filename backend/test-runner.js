@@ -1,9 +1,10 @@
+import 'dotenv/config';
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from './dist/app.module.js';
 import { ValidationPipe } from '@nestjs/common';
 import request from 'supertest';
+import { AppModule } from './dist/app.module.js';
 
-async function runTests() {
+async function createApp() {
   const app = await NestFactory.create(AppModule, { logger: false });
   app.enableCors();
   app.useGlobalPipes(
@@ -14,85 +15,115 @@ async function runTests() {
       transformOptions: { enableImplicitConversion: true },
     }),
   );
-
   await app.init();
-  const server = app.getHttpServer();
+  return app;
+}
 
-  console.log('======================================================================');
-  console.log('1. GET /orders (findAll - Ambil seluruh pesanan user)');
+async function runTests() {
+  console.log('=== FASE 1: Jalankan server NestJS (Instance #1) ===');
+  let app = await createApp();
+  let server = app.getHttpServer();
+
+  console.log('\n1. GET /orders (Ambil semua pesanan dari PostgreSQL)');
   const res1 = await request(server).get('/orders');
-  console.log(`Status: ${res1.status} OK`);
-  console.log(`Total Pesanan: ${res1.body.length}`);
-  console.log('Sample Pesanan:', JSON.stringify(res1.body[0], null, 2));
+  console.log(`Status: ${res1.status}, Total Pesanan: ${res1.body.length}`);
+  if (res1.status !== 200) throw new Error('GET /orders gagal');
 
-  console.log('\n======================================================================');
-  console.log('2. GET /orders/1 (findOne - Berhasil)');
-  const res2 = await request(server).get('/orders/1');
-  console.log(`Status: ${res2.status} OK`);
-  console.log('Response:', JSON.stringify(res2.body, null, 2));
+  console.log('\n2. GET /products (Ambil katalog produk dari PostgreSQL)');
+  const resProd = await request(server).get('/products');
+  console.log(`Status: ${resProd.status}, Total Produk: ${resProd.body.length}`);
+  if (resProd.status !== 200) throw new Error('GET /products gagal');
 
-  console.log('\n======================================================================');
-  console.log('3. GET /orders/999 (findOne - NotFoundException)');
-  const res3 = await request(server).get('/orders/999');
-  console.log(`Status: ${res3.status} Not Found`);
-  console.log('Response:', JSON.stringify(res3.body, null, 2));
-
-  console.log('\n======================================================================');
-  console.log('4. POST /orders (create - Berhasil membuat pesanan baru)');
-  const newOrder = {
-    customerName: 'Marta',
+  console.log('\n3. POST /orders (Buat pesanan baru ke PostgreSQL)');
+  const newOrderPayload = {
+    customerName: 'Marta Safitri',
     productName: 'Jaket Leather',
     price: 349000,
     quantity: 1,
     address: 'Jl. Sudirman No. 12, Surabaya',
     notes: 'Ukuran M, tolong bungkus kado',
-    image: 'https://images.unsplash.com/photo-1551028719-00167b16eac5?q=80&w=600&auto=format&fit=crop',
+    image:
+      'https://images.unsplash.com/photo-1551028719-00167b16eac5?q=80&w=600&auto=format&fit=crop',
   };
-  const res4 = await request(server).post('/orders').send(newOrder);
-  console.log(`Status: ${res4.status} (201 Created)`);
-  console.log('Pesanan Dibuat:', JSON.stringify(res4.body, null, 2));
+  const resCreate = await request(server).post('/orders').send(newOrderPayload);
+  console.log(`Status: ${resCreate.status}, ID Baru: #${resCreate.body.id}`);
+  if (resCreate.status !== 201) throw new Error('POST /orders gagal');
+  const createdId = resCreate.body.id;
 
-  console.log('\n======================================================================');
-  console.log('5. POST /orders (create - ConflictException Pesanan Duplikat)');
-  const res5 = await request(server).post('/orders').send(newOrder);
-  console.log(`Status: ${res5.status} (409 Conflict)`);
-  console.log('Response:', JSON.stringify(res5.body, null, 2));
+  console.log('\n4. POST /orders (Uji 409 Conflict pesanan duplikat)');
+  const resConflict = await request(server).post('/orders').send(newOrderPayload);
+  console.log(`Status: ${resConflict.status}, Pesan: ${resConflict.body.message}`);
+  if (resConflict.status !== 409) throw new Error('409 Conflict gagal');
 
-  console.log('\n======================================================================');
-  console.log('6. POST /orders (create - ValidationPipe Error 400 Bad Request)');
-  const invalidOrder = {
+  console.log('\n5. POST /orders (Uji 400 Bad Request validasi DTO)');
+  const resBad = await request(server).post('/orders').send({
     customerName: '',
     productName: 'Kaos',
     price: 100,
     quantity: 0,
     address: 'Jl.',
-  };
-  const res6 = await request(server).post('/orders').send(invalidOrder);
-  console.log(`Status: ${res6.status} (400 Bad Request)`);
-  console.log('Validation Errors:', JSON.stringify(res6.body, null, 2));
+  });
+  console.log(`Status: ${resBad.status}, Jumlah Error Validasi: ${resBad.body.message.length}`);
+  if (resBad.status !== 400) throw new Error('400 Bad Request gagal');
 
-  console.log('\n======================================================================');
-  console.log('7. PATCH /orders/1 (update - Ubah Alamat / Catatan Pesanan)');
-  const updateData = {
-    address: 'Jl. Gatot Subroto No. 88, Jakarta Selatan (Rumah Baru)',
-    notes: 'Ukuran diganti XL, warna hitam',
-  };
-  const res7 = await request(server).patch('/orders/1').send(updateData);
-  console.log(`Status: ${res7.status} (200 OK)`);
-  console.log('Updated Order:', JSON.stringify(res7.body, null, 2));
+  console.log(`\n6. PATCH /orders/${createdId} (Ubah alamat & catatan di PostgreSQL)`);
+  const resPatch = await request(server)
+    .patch(`/orders/${createdId}`)
+    .send({
+      address: 'Jl. Gatot Subroto No. 88, Jakarta Selatan (Alamat Baru)',
+      notes: 'Ukuran diganti L',
+    });
+  console.log(`Status: ${resPatch.status}, Alamat Baru: ${resPatch.body.address}`);
+  if (resPatch.status !== 200) throw new Error('PATCH /orders/:id gagal');
 
-  console.log('\n======================================================================');
-  console.log('8. DELETE /orders/2 (remove - Batalkan Pesanan)');
-  const res8 = await request(server).delete('/orders/2');
-  console.log(`Status: ${res8.status} (200 OK)`);
-  console.log('Response:', JSON.stringify(res8.body, null, 2));
+  console.log('\n=== FASE 2: Matikan & Restart Server NestJS (Instance #2) ===');
+  await app.close();
+  app = await createApp();
+  server = app.getHttpServer();
+
+  console.log(`\n7. GET /orders/${createdId} setelah restart (Cek data permanen)`);
+  const resAfterRestart = await request(server).get(`/orders/${createdId}`);
+  console.log(`Status: ${resAfterRestart.status}`);
+  console.log('Data setelah restart:', JSON.stringify(resAfterRestart.body, null, 2));
+  if (
+    resAfterRestart.status !== 200 ||
+    resAfterRestart.body.address !==
+      'Jl. Gatot Subroto No. 88, Jakarta Selatan (Alamat Baru)'
+  ) {
+    throw new Error('Data tidak tersimpan permanen setelah restart!');
+  }
+
+  console.log(`\n8. DELETE /orders/${createdId} (Hapus data uji dari PostgreSQL)`);
+  const resDelete = await request(server).delete(`/orders/${createdId}`);
+  console.log(`Status: ${resDelete.status}, Pesan: ${resDelete.body.message}`);
+  if (resDelete.status !== 200) throw new Error('DELETE /orders/:id gagal');
+
+  console.log(`\n9. GET /orders/${createdId} setelah dihapus (Uji 404 NotFoundException)`);
+  const resNotFound = await request(server).get(`/orders/${createdId}`);
+  console.log(`Status: ${resNotFound.status}, Pesan: ${resNotFound.body.message}`);
+  if (resNotFound.status !== 404) throw new Error('404 Not Found gagal');
+
+  console.log('\n10. GET /orders/stats (Query Lanjutan: count & aggregate)');
+  const resStats = await request(server).get('/orders/stats');
+  console.log(`Status: ${resStats.status}`);
+  console.log('Statistik:', JSON.stringify(resStats.body, null, 2));
+  if (resStats.status !== 200 || typeof resStats.body.totalOrders !== 'number') {
+    throw new Error('GET /orders/stats gagal');
+  }
+
+  console.log('\n11. GET /orders/filter?status=Diproses (Query Lanjutan: where)');
+  const resFilter = await request(server).get('/orders/filter?status=Diproses');
+  console.log(`Status: ${resFilter.status}, Jumlah Diproses: ${resFilter.body.length}`);
+  if (resFilter.status !== 200 || !Array.isArray(resFilter.body)) {
+    throw new Error('GET /orders/filter gagal');
+  }
 
   await app.close();
-  console.log('\n--- SELURUH ENDPOINT ORDERS BERHASIL DIUJI ---');
+  console.log('\n--- SEMUA UJI CRUD PRISMA + PERSISTENSI RESTART + QUERY LANJUTAN BERHASIL 100% ---');
   process.exit(0);
 }
 
 runTests().catch((err) => {
-  console.error(err);
+  console.error('PENGUJIAN GAGAL:', err);
   process.exit(1);
 });

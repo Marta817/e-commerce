@@ -124,44 +124,44 @@ Buka browser di `http://localhost:5173`. Masuk ke menu **Pemesanan** di sidebar 
 
 ## Screenshot Pengujian
 
-Screenshot pengujian disimpan di folder `docs/screenshots/`:
+Screenshot pengujian disimpan di folder `docs/pekan9/screenshots/`:
 
 ### 1. REST Client (Backend)
 
 - **GET All Orders (200 OK)**  
-  ![GET All Orders](docs/screenshots/01-get-all.png)
+  ![GET All Orders](docs/pekan9/screenshots/01-get-all.png)
 
 - **GET Order by ID (200 OK)**  
-  ![GET Order by ID](docs/screenshots/02-get-by-id.png)
+  ![GET Order by ID](docs/pekan9/screenshots/02-get-by-id.png)
 
 - **GET Order by ID - Not Found (404)**  
-  ![GET Not Found](docs/screenshots/03-get-not-found.png)
+  ![GET Not Found](docs/pekan9/screenshots/03-get-not-found.png)
 
 - **POST Create Order (201 Created)**  
-  ![POST Create Order](docs/screenshots/04-post-success.png)
+  ![POST Create Order](docs/pekan9/screenshots/04-post-success.png)
 
 - **POST Create - Conflict Double Order (409)**  
-  ![POST Conflict](docs/screenshots/05-post-conflict.png)
+  ![POST Conflict](docs/pekan9/screenshots/05-post-conflict.png)
 
 - **POST Create - Validasi DTO Gagal (400 Bad Request)**  
-  ![POST Validation Error](docs/screenshots/06-post-validation-error.png)
+  ![POST Validation Error](docs/pekan9/screenshots/06-post-validation-error.png)
 
 - **PATCH Update Order Alamat (200 OK)**  
-  ![PATCH Update Order](docs/screenshots/07-patch-success.png)
+  ![PATCH Update Order](docs/pekan9/screenshots/07-patch-success.png)
 
 - **DELETE Order Batalkan (200 OK)**  
-  ![DELETE Order](docs/screenshots/08-delete-success.png)
+  ![DELETE Order](docs/pekan9/screenshots/08-delete-success.png)
 
 ### 2. Tampilan Frontend
 
 - **Halaman Pemesanan (Terkoneksi Backend)**  
-  ![Frontend Pemesanan](docs/screenshots/09-frontend-pemesanan.png)
+  ![Frontend Pemesanan](docs/pekan9/screenshots/09-frontend-pemesanan.png)
 
 - **Modal Form Pemesanan Baru (POST)**  
-  ![Frontend Tambah Pesanan](docs/screenshots/10-frontend-pesan-produk.png)
+  ![Frontend Tambah Pesanan](docs/pekan9/screenshots/10-frontend-pesan-produk.png)
 
 - **Pengaturan Identitas & Alamat Akun Pembeli**  
-  ![Frontend Informasi Akun](docs/screenshots/11-frontend-ubah-alamat.png)
+  ![Frontend Informasi Akun](docs/pekan9/screenshots/11-frontend-ubah-alamat.png)
 
 - **Konfirmasi Batalkan Pesanan (DELETE)**  
-  ![Frontend Batalkan Pesanan](docs/screenshots/12-frontend-batalkan-pesanan.png)
+  ![Frontend Batalkan Pesanan](docs/pekan9/screenshots/12-frontend-batalkan-pesanan.png)

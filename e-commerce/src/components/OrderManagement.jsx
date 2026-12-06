@@ -1,7 +1,16 @@
-import { useState } from "react";
-import { Edit3, Trash2, RefreshCw, CheckCircle2, AlertCircle, ShoppingBag, MapPin, FileText } from "lucide-react";
+import { useEffect, useState } from "react";
+import {
+  Edit3,
+  Trash2,
+  RefreshCw,
+  CheckCircle2,
+  AlertCircle,
+  MapPin,
+  FileText,
+} from "lucide-react";
 
 const API_ORDERS_URL = "http://localhost:3000/orders";
+const STATUS_FILTERS = ["Semua", "Diproses", "Dikirim", "Selesai"];
 
 export default function OrderManagement({
   orders,
@@ -16,6 +25,58 @@ export default function OrderManagement({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formErrors, setFormErrors] = useState([]);
   const [feedback, setFeedback] = useState(null);
+
+  // State untuk query lanjutan (statistik count & filter where)
+  const [orderStats, setOrderStats] = useState(null);
+  const [activeStatusFilter, setActiveStatusFilter] = useState("Semua");
+  const [filteredOrders, setFilteredOrders] = useState(null);
+  const [isFiltering, setIsFiltering] = useState(false);
+
+  const fetchOrderStats = async () => {
+    try {
+      const response = await fetch(`${API_ORDERS_URL}/stats`);
+      if (response.ok) {
+        const data = await response.json();
+        setOrderStats(data);
+      }
+    } catch {
+      setOrderStats(null);
+    }
+  };
+
+  const handleFilterStatus = async (status) => {
+    setActiveStatusFilter(status);
+
+    if (status === "Semua") {
+      setFilteredOrders(null);
+      return;
+    }
+
+    try {
+      setIsFiltering(true);
+      const response = await fetch(
+        `${API_ORDERS_URL}/filter?status=${encodeURIComponent(status)}`
+      );
+      if (response.ok) {
+        const data = await response.json();
+        setFilteredOrders(data);
+      }
+    } catch {
+      setFilteredOrders(orders.filter((item) => item.status === status));
+    } finally {
+      setIsFiltering(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchOrderStats();
+    if (activeStatusFilter !== "Semua") {
+      handleFilterStatus(activeStatusFilter);
+    }
+  }, [orders]);
+
+  const displayedOrders =
+    activeStatusFilter === "Semua" ? orders : filteredOrders ?? [];
 
   const handleOpenEdit = (order) => {
     setEditingOrder(order);
@@ -69,7 +130,8 @@ export default function OrderManagement({
 
       handleCloseEdit();
       if (onRefresh) onRefresh();
-    } catch (err) {
+      fetchOrderStats();
+    } catch {
       setFormErrors(["Gagal terhubung ke server backend NestJS."]);
     } finally {
       setIsSubmitting(false);
@@ -94,13 +156,14 @@ export default function OrderManagement({
           message: data.message || `Pesanan #${order.id} berhasil dibatalkan.`,
         });
         if (onRefresh) onRefresh();
+        fetchOrderStats();
       } else {
         setFeedback({
           type: "error",
           message: data.message || "Gagal membatalkan pesanan.",
         });
       }
-    } catch (err) {
+    } catch {
       setFeedback({
         type: "error",
         message: "Gagal terhubung ke backend. Pastikan server NestJS aktif.",
@@ -111,24 +174,27 @@ export default function OrderManagement({
   return (
     <section className="page-section">
       <div className="page-header" style={{ marginBottom: "20px" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "16px" }}>
+        <div className="order-page-header">
           <div>
             <span className="section-kicker">STATUS BELANJA</span>
             <h1>Pemesanan Saya</h1>
             <p>
-              Kelola dan pantau pesanan belanja Anda di Storeku (Lihat status, ubah alamat/catatan, atau batalkan pesanan).
+              Kelola dan pantau status pesanan belanja kamu di Storeku.
             </p>
           </div>
 
-          <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+          <div className="order-header-actions">
             <button
               type="button"
-              onClick={onRefresh}
+              onClick={() => {
+                if (onRefresh) onRefresh();
+                fetchOrderStats();
+              }}
               className="see-all-button"
               style={{ display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }}
               title="Refresh Data Pesanan"
             >
-              <RefreshCw size={16} className={isLoading ? "spin-icon" : ""} />
+              <RefreshCw size={16} className={isLoading || isFiltering ? "spin-icon" : ""} />
               Refresh Pesanan
             </button>
 
@@ -142,23 +208,66 @@ export default function OrderManagement({
           </div>
         </div>
 
-        {/* Status Koneksi Backend */}
-        <div style={{ marginTop: "12px", display: "flex", alignItems: "center", gap: "8px" }}>
-          <span
-            style={{
-              display: "inline-block",
-              width: "10px",
-              height: "10px",
-              borderRadius: "50%",
-              backgroundColor: isConnected ? "#10b981" : "#ef4444",
-            }}
-          />
-          <small style={{ color: isConnected ? "#059669" : "#dc2626", fontWeight: "600" }}>
-            {isConnected
-              ? "● Data Pesanan Terhubung ke Backend NestJS (http://localhost:3000/orders)"
-              : "○ Backend Terputus / Offline (Pastikan backend berjalan di port 3000)"}
-          </small>
+        {/* Tampilkan peringatan hanya jika server sedang tidak aktif */}
+        {!isConnected && (
+          <div style={{ marginTop: "12px", display: "flex", alignItems: "center", gap: "8px" }}>
+            <span
+              style={{
+                display: "inline-block",
+                width: "8px",
+                height: "8px",
+                borderRadius: "50%",
+                backgroundColor: "#ef4444",
+                flexShrink: 0,
+              }}
+            />
+            <small style={{ color: "#dc2626", fontWeight: "600" }}>
+              Gagal terhubung ke server. Pastikan server backend aktif.
+            </small>
+          </div>
+        )}
+      </div>
+
+      {/* Ringkasan Statistik Pesanan (Endpoint GET /orders/stats) */}
+      {orderStats && (
+        <div className="order-stats-grid">
+          <div className="order-stat-card">
+            <span className="order-stat-label">Total Pesanan</span>
+            <strong className="order-stat-value">{orderStats.totalOrders}</strong>
+          </div>
+          <div className="order-stat-card">
+            <span className="order-stat-label">Sedang Diproses</span>
+            <strong className="order-stat-value" style={{ color: "#b45309" }}>
+              {orderStats.byStatus?.Diproses ?? 0}
+            </strong>
+          </div>
+          <div className="order-stat-card">
+            <span className="order-stat-label">Dalam Pengiriman</span>
+            <strong className="order-stat-value" style={{ color: "#4338ca" }}>
+              {orderStats.byStatus?.Dikirim ?? 0}
+            </strong>
+          </div>
+          <div className="order-stat-card">
+            <span className="order-stat-label">Total Belanja</span>
+            <strong className="order-stat-value" style={{ color: "#9b5d79" }}>
+              Rp {(orderStats.totalSpending ?? 0).toLocaleString("id-ID")}
+            </strong>
+          </div>
         </div>
+      )}
+
+      {/* Filter Status Pesanan (Endpoint GET /orders/filter?status=...) */}
+      <div className="order-filter-bar">
+        {STATUS_FILTERS.map((status) => (
+          <button
+            key={status}
+            type="button"
+            onClick={() => handleFilterStatus(status)}
+            className={`order-filter-chip ${activeStatusFilter === status ? "active" : ""}`}
+          >
+            {status}
+          </button>
+        ))}
       </div>
 
       {/* Feedback Toast */}
@@ -191,72 +300,56 @@ export default function OrderManagement({
       )}
 
       {/* Konten Pesanan */}
-      {orders.length === 0 ? (
+      {displayedOrders.length === 0 ? (
         <div className="order-empty">
           <div className="order-empty-icon">🛍️</div>
-          <h2>Belum Ada Pesanan</h2>
+          <h2>
+            {activeStatusFilter === "Semua"
+              ? "Belum Ada Pesanan"
+              : `Tidak Ada Pesanan Berstatus "${activeStatusFilter}"`}
+          </h2>
           <p>
-            Kamu belum memiliki pesanan aktif. Yuk, pilih produk yang kamu suka di katalog!
+            {activeStatusFilter === "Semua"
+              ? "Kamu belum memiliki pesanan aktif. Yuk, pilih produk yang kamu suka di katalog!"
+              : "Coba pilih filter status lain atau buat pesanan baru dari katalog."}
           </p>
           <button
             type="button"
             className="primary-page-button"
-            onClick={onNavigateToProducts}
+            onClick={
+              activeStatusFilter === "Semua"
+                ? onNavigateToProducts
+                : () => handleFilterStatus("Semua")
+            }
           >
-            Mulai Belanja
+            {activeStatusFilter === "Semua" ? "Mulai Belanja" : "Tampilkan Semua Pesanan"}
           </button>
         </div>
       ) : (
         <div className="order-list" style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-          {orders.map((order) => {
-            const formattedTotal = typeof order.totalPrice === "number"
-              ? `Rp ${order.totalPrice.toLocaleString("id-ID")}`
-              : typeof order.price === "number"
-                ? `Rp ${order.price.toLocaleString("id-ID")}`
-                : order.price;
-
-            const formattedDate = order.createdAt
-              ? new Date(order.createdAt).toLocaleDateString("id-ID", {
-                  day: "numeric",
-                  month: "short",
-                  year: "numeric",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })
-              : "Baru saja";
+          {displayedOrders.map((order) => {
+            const formattedTotal =
+              typeof order.totalPrice === "number"
+                ? `Rp ${order.totalPrice.toLocaleString("id-ID")}`
+                : typeof order.price === "number"
+                  ? `Rp ${order.price.toLocaleString("id-ID")}`
+                  : order.price;
 
             return (
-              <div
-                key={order.id}
-                style={{
-                  background: "#ffffff",
-                  borderRadius: "14px",
-                  border: "1px solid #e5e7eb",
-                  padding: "20px",
-                  boxShadow: "0 2px 6px rgba(0,0,0,0.03)",
-                  display: "grid",
-                  gridTemplateColumns: "80px 1fr auto",
-                  gap: "20px",
-                  alignItems: "center",
-                }}
-              >
+              <div key={order.id} className="order-card-item">
                 {/* Gambar Produk */}
                 <img
-                  src={order.image || "https://images.unsplash.com/photo-1523275335684-37898b6baf30?q=80&w=600&auto=format&fit=crop"}
+                  src={
+                    order.image ||
+                    "https://images.unsplash.com/photo-1523275335684-37898b6baf30?q=80&w=600&auto=format&fit=crop"
+                  }
                   alt={order.productName}
-                  style={{
-                    width: "80px",
-                    height: "80px",
-                    borderRadius: "10px",
-                    objectFit: "cover",
-                    backgroundColor: "#f8fafc",
-                    border: "1px solid #f1f5f9",
-                  }}
+                  className="order-card-thumb"
                 />
 
                 {/* Detail Pesanan */}
-                <div>
-                  <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "4px" }}>
+                <div className="order-card-info">
+                  <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "4px", flexWrap: "wrap" }}>
                     <span style={{ fontSize: "12px", fontWeight: "700", color: "#6b7280" }}>
                       PESANAN #{order.id}
                     </span>
@@ -303,12 +396,12 @@ export default function OrderManagement({
                   {/* Alamat & Catatan */}
                   <div style={{ marginTop: "8px", fontSize: "12px", color: "#6b7280", display: "flex", flexDirection: "column", gap: "3px" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-                      <MapPin size={13} style={{ color: "#9ca3af" }} />
+                      <MapPin size={13} style={{ color: "#9ca3af", flexShrink: 0 }} />
                       <span>Alamat: <strong>{order.address}</strong></span>
                     </div>
                     {order.notes && (
                       <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-                        <FileText size={13} style={{ color: "#9ca3af" }} />
+                        <FileText size={13} style={{ color: "#9ca3af", flexShrink: 0 }} />
                         <span>Catatan: <em>{order.notes}</em></span>
                       </div>
                     )}
@@ -316,7 +409,7 @@ export default function OrderManagement({
                 </div>
 
                 {/* Tombol Aksi (Ubah & Batalkan) */}
-                <div style={{ display: "flex", flexDirection: "column", gap: "8px", minWidth: "140px" }}>
+                <div className="order-card-actions">
                   <button
                     type="button"
                     onClick={() => handleOpenEdit(order)}
@@ -486,4 +579,3 @@ export default function OrderManagement({
     </section>
   );
 }
-

@@ -1,0 +1,44 @@
+// Schema Prisma untuk database Storeku (PostgreSQL)
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Model utama: Pesanan pembeli di toko Storeku
+model Order {
+  id           Int      @id @default(autoincrement())
+  customerName String
+  productName  String
+  price        Int
+  quantity     Int
+  totalPrice   Int
+  address      String
+  notes        String?
+  status       String   @default("Diproses") // Diproses | Dikirim | Selesai | Dibatalkan
+  image        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("orders")
+}
+
+// Model pendukung: Katalog produk fashion & lifestyle Storeku
+model Product {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  price       Int
+  category    String
+  stock       Int
+  description String
+  isAvailable Boolean  @default(true)
+  image       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("products")
+}

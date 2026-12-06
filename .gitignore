@@ -17,6 +17,8 @@ yarn-error.log*
 # Environment & OS
 .env
 .env.*
+!.env.example
+backend/src/generated/
 .DS_Store
 Thumbs.db
 

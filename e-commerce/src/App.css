@@ -2258,3 +2258,145 @@
     align-items: flex-start;
   }
 }
+
+/* ==================================================
+   HALAMAN PEMESANAN + STATISTIK & RESPONSIF MOBILE
+   ================================================== */
+
+.order-page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.order-header-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.order-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.order-stat-card {
+  background: #ffffff;
+  border: 1px solid #eee4eb;
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
+}
+
+.order-stat-label {
+  font-size: 12px;
+  color: #6b7280;
+  font-weight: 600;
+}
+
+.order-stat-value {
+  font-size: 20px;
+  font-weight: 800;
+  color: #25233a;
+}
+
+.order-filter-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.order-filter-chip {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid #e5d8e2;
+  background: #ffffff;
+  color: #5b4b59;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.order-filter-chip:hover {
+  border-color: #d98ba9;
+  color: #9b5d79;
+}
+
+.order-filter-chip.active {
+  background: #9b5d79;
+  border-color: #9b5d79;
+  color: #ffffff;
+}
+
+.order-card-item {
+  background: #ffffff;
+  border-radius: 14px;
+  border: 1px solid #e5e7eb;
+  padding: 20px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+  display: grid;
+  grid-template-columns: 80px 1fr auto;
+  gap: 20px;
+  align-items: center;
+}
+
+.order-card-thumb {
+  width: 80px;
+  height: 80px;
+  border-radius: 10px;
+  object-fit: cover;
+  background-color: #f8fafc;
+  border: 1px solid #f1f5f9;
+}
+
+.order-card-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 140px;
+}
+
+@media (max-width: 760px) {
+  .order-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .order-stat-value {
+    font-size: 17px;
+  }
+
+  .order-header-actions {
+    width: 100%;
+  }
+
+  .order-card-item {
+    grid-template-columns: 64px 1fr;
+    gap: 14px;
+    padding: 16px;
+  }
+
+  .order-card-thumb {
+    width: 64px;
+    height: 64px;
+  }
+
+  .order-card-actions {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    min-width: 0;
+  }
+
+  .order-card-actions button {
+    flex: 1;
+  }
+}
