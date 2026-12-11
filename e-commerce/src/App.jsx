@@ -93,40 +93,35 @@ function App() {
     localStorage.setItem("storeku_lang", newLang);
   };
 
-  // Auth State
+  const [authToken, setAuthToken] = useState(() => {
+    try {
+      return localStorage.getItem("storeku_token") || "";
+    } catch {
+      return "";
+    }
+  });
+
+  // Auth State (terhubung dengan JWT dari POST /auth/login)
   const [currentUser, setCurrentUser] = useState(() => {
     try {
+      const token = localStorage.getItem("storeku_token");
       const saved = localStorage.getItem("storeku_user");
-      if (saved) {
+      if (token && saved) {
         const parsed = JSON.parse(saved);
         if (parsed && parsed.name) {
-          return {
-            name: parsed.name,
-            phone: parsed.phone || "0812-3456-7890",
-            address: parsed.address || "Jl. Merdeka No. 45, Jakarta Selatan",
-          };
+          return parsed;
         }
       }
-      const initial = {
-        name: "Marta",
-        phone: "0812-3456-7890",
-        address: "Jl. Merdeka No. 45, Jakarta Selatan",
-      };
-      localStorage.setItem("storeku_user", JSON.stringify(initial));
-      return initial;
+      return null;
     } catch {
-      return {
-        name: "Marta",
-        phone: "0812-3456-7890",
-        address: "Jl. Merdeka No. 45, Jakarta Selatan",
-      };
+      return null;
     }
   });
 
   // Profile Form State
-  const [profileName, setProfileName] = useState(() => currentUser?.name || "Marta");
-  const [profilePhone, setProfilePhone] = useState(() => currentUser?.phone || "0812-3456-7890");
-  const [profileAddress, setProfileAddress] = useState(() => currentUser?.address || "Jl. Merdeka No. 45, Jakarta Selatan");
+  const [profileName, setProfileName] = useState(() => currentUser?.name || "");
+  const [profilePhone, setProfilePhone] = useState(() => currentUser?.phone || "");
+  const [profileAddress, setProfileAddress] = useState(() => currentUser?.address || "");
   const [profileSuccessMessage, setProfileSuccessMessage] = useState("");
 
   useEffect(() => {
@@ -149,14 +144,32 @@ function App() {
     }
   };
 
-  const fetchOrders = async () => {
+  const fetchOrders = async (tokenOverride) => {
+    const activeToken = tokenOverride ?? authToken;
+    if (!activeToken) {
+      setOrdersList([]);
+      setIsOrdersConnected(true);
+      return;
+    }
+
     try {
       setIsLoadingOrders(true);
-      const res = await fetch("http://localhost:3000/orders");
+      const res = await fetch("http://localhost:3000/orders", {
+        headers: {
+          Authorization: `Bearer ${activeToken}`,
+        },
+      });
       if (res.ok) {
         const data = await res.json();
         setOrdersList(data);
         setIsOrdersConnected(true);
+      } else if (res.status === 401) {
+        // Token tidak valid atau kedaluwarsa -> bersihkan sesi
+        localStorage.removeItem("storeku_token");
+        localStorage.removeItem("storeku_user");
+        setAuthToken("");
+        setCurrentUser(null);
+        setOrdersList([]);
       } else {
         setIsOrdersConnected(false);
       }
@@ -170,8 +183,15 @@ function App() {
 
   useEffect(() => {
     fetchProducts();
-    fetchOrders();
   }, []);
+
+  useEffect(() => {
+    if (authToken) {
+      fetchOrders(authToken);
+    } else {
+      setOrdersList([]);
+    }
+  }, [authToken]);
 
   const handlePageChange = (page) => {
     setActivePage(page);
@@ -213,27 +233,38 @@ function App() {
     }, 3500);
   };
 
-  const handleLoginSuccess = (userData) => {
+  const handleLoginSuccess = (userData, token) => {
+    setAuthToken(token);
     setCurrentUser(userData);
+    localStorage.setItem("storeku_token", token);
     localStorage.setItem("storeku_user", JSON.stringify(userData));
     setShowLogin(false);
-    setActivePage("akun");
+    setActivePage("pemesanan");
+    fetchOrders(token);
   };
 
   const handleLogout = () => {
-    if (window.confirm("Apakah Anda yakin ingin menghapus data akun dari browser?")) {
+    if (window.confirm("Apakah Anda yakin ingin keluar dari akun Storeku?")) {
+      setAuthToken("");
       setCurrentUser(null);
+      setOrdersList([]);
+      localStorage.removeItem("storeku_token");
       localStorage.removeItem("storeku_user");
       setProfileName("");
       setProfilePhone("");
       setProfileAddress("");
-      setProfileSuccessMessage("Data akun telah dibersihkan.");
+      setProfileSuccessMessage("Berhasil keluar dari akun.");
       setTimeout(() => setProfileSuccessMessage(""), 3000);
     }
   };
 
-  // ================= ORDER FLOW (USER CRUD) =================
+  // ================= ORDER FLOW (USER CRUD - WAJIB JWT) =================
   const handleOpenOrderModal = (product) => {
+    if (!authToken) {
+      alert("Silakan login terlebih dahulu untuk membuat pesanan.");
+      setShowLogin(true);
+      return;
+    }
     setSelectedProduct(product);
     setOrderQuantity(1);
     setOrderAddress(currentUser?.address || "Jl. Merdeka No. 45, Jakarta Selatan");
@@ -271,7 +302,10 @@ function App() {
     try {
       const response = await fetch("http://localhost:3000/orders", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${authToken}`,
+        },
         body: JSON.stringify(payload),
       });
 
@@ -730,11 +764,13 @@ function App() {
             </section>
           )}
 
-          {/* ================= PEMESANAN (TERHUBUNG KE BACKEND /orders - FULL USER CRUD) ================= */}
+          {/* ================= PEMESANAN (TERHUBUNG KE BACKEND /orders - WAJIB JWT) ================= */}
           {activePage === "pemesanan" && !showLogin && (
             <OrderManagement
               orders={ordersList}
-              onRefresh={fetchOrders}
+              authToken={authToken}
+              onRefresh={() => fetchOrders()}
+              onOpenLogin={() => setShowLogin(true)}
               isConnected={isOrdersConnected}
               isLoading={isLoadingOrders}
               onNavigateToProducts={() => handlePageChange("produk")}
@@ -758,11 +794,16 @@ function App() {
                   {currentUser ? (
                     <>
                       <h2>{t.hello}, {currentUser.name}!</h2>
-                      <p>
-                        {t.noHp}: <strong>{currentUser.phone}</strong>
+                      {currentUser.email && (
+                        <p>
+                          Email: <strong>{currentUser.email}</strong>
+                        </p>
+                      )}
+                      <p style={{ marginTop: "4px" }}>
+                        {t.noHp}: <strong>{currentUser.phone || "-"}</strong>
                       </p>
                       <p style={{ marginTop: "4px" }}>
-                        {t.address}: <strong>{currentUser.address}</strong>
+                        {t.address}: <strong>{currentUser.address || "-"}</strong>
                       </p>
                       <div style={{ display: "flex", gap: "10px", marginTop: "14px", flexWrap: "wrap" }}>
                         <button
@@ -784,14 +825,14 @@ function App() {
                     </>
                   ) : (
                     <>
-                      <h2>{t.noAccountYet}</h2>
-                      <p>{t.fillAccountPrompt}</p>
+                      <h2>Belum Masuk Akun</h2>
+                      <p>Masuk atau daftar akun Storeku untuk mulai berbelanja dan melihat riwayat pesanan.</p>
                       <button
                         type="button"
                         className="primary-page-button"
-                        onClick={() => handlePageChange("informasi-akun")}
+                        onClick={() => setShowLogin(true)}
                       >
-                        {t.fillAccountData}
+                        Masuk / Daftar Akun
                       </button>
                     </>
                   )}

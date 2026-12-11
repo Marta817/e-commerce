@@ -9,6 +9,20 @@ datasource db {
   provider = "postgresql"
 }
 
+// Model pengguna untuk autentikasi JWT + hash password bcrypt (Pekan 11)
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  passwordHash String
+  phone        String?
+  address      String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("users")
+}
+
 // Model utama: Pesanan pembeli di toko Storeku
 model Order {
   id           Int      @id @default(autoincrement())

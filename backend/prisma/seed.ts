@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import bcrypt from 'bcrypt';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 
@@ -162,10 +163,25 @@ async function main() {
     });
   }
 
+  // Seed akun default untuk demo login JWT (password di-hash dengan bcrypt, bukan plaintext)
+  const defaultPasswordHash = await bcrypt.hash('rahasia123', 10);
+  await prisma.user.upsert({
+    where: { email: 'marta@storeku.com' },
+    update: {},
+    create: {
+      name: 'Marta Safitri',
+      email: 'marta@storeku.com',
+      passwordHash: defaultPasswordHash,
+      phone: '0812-3456-7890',
+      address: 'Jl. Merdeka No. 45, Jakarta Selatan',
+    },
+  });
+
   const totalProducts = await prisma.product.count();
   const totalOrders = await prisma.order.count();
+  const totalUsers = await prisma.user.count();
   console.log(
-    `Seed selesai! Total produk: ${totalProducts}, total pesanan: ${totalOrders}`,
+    `Seed selesai! Total produk: ${totalProducts}, total pesanan: ${totalOrders}, total user: ${totalUsers}`,
   );
 }
 

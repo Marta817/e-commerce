@@ -14,7 +14,9 @@ const STATUS_FILTERS = ["Semua", "Diproses", "Dikirim", "Selesai"];
 
 export default function OrderManagement({
   orders,
+  authToken,
   onRefresh,
+  onOpenLogin,
   isConnected,
   isLoading,
   onNavigateToProducts,
@@ -33,8 +35,17 @@ export default function OrderManagement({
   const [isFiltering, setIsFiltering] = useState(false);
 
   const fetchOrderStats = async () => {
+    if (!authToken) {
+      setOrderStats(null);
+      return;
+    }
+
     try {
-      const response = await fetch(`${API_ORDERS_URL}/stats`);
+      const response = await fetch(`${API_ORDERS_URL}/stats`, {
+        headers: {
+          Authorization: `Bearer ${authToken}`,
+        },
+      });
       if (response.ok) {
         const data = await response.json();
         setOrderStats(data);
@@ -55,7 +66,12 @@ export default function OrderManagement({
     try {
       setIsFiltering(true);
       const response = await fetch(
-        `${API_ORDERS_URL}/filter?status=${encodeURIComponent(status)}`
+        `${API_ORDERS_URL}/filter?status=${encodeURIComponent(status)}`,
+        {
+          headers: {
+            Authorization: `Bearer ${authToken}`,
+          },
+        }
       );
       if (response.ok) {
         const data = await response.json();
@@ -70,10 +86,10 @@ export default function OrderManagement({
 
   useEffect(() => {
     fetchOrderStats();
-    if (activeStatusFilter !== "Semua") {
+    if (activeStatusFilter !== "Semua" && authToken) {
       handleFilterStatus(activeStatusFilter);
     }
-  }, [orders]);
+  }, [orders, authToken]);
 
   const displayedOrders =
     activeStatusFilter === "Semua" ? orders : filteredOrders ?? [];
@@ -102,7 +118,10 @@ export default function OrderManagement({
     try {
       const response = await fetch(`${API_ORDERS_URL}/${editingOrder.id}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${authToken}`,
+        },
         body: JSON.stringify({
           address: editAddress.trim(),
           notes: editNotes.trim(),
@@ -147,6 +166,9 @@ export default function OrderManagement({
     try {
       const response = await fetch(`${API_ORDERS_URL}/${order.id}`, {
         method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${authToken}`,
+        },
       });
       const data = await response.json();
 
@@ -170,6 +192,33 @@ export default function OrderManagement({
       });
     }
   };
+
+  if (!authToken) {
+    return (
+      <section className="page-section">
+        <div className="page-header" style={{ marginBottom: "20px" }}>
+          <span className="section-kicker">STATUS BELANJA</span>
+          <h1>Pemesanan Saya</h1>
+          <p>Masuk ke akun Storeku untuk melihat dan mengelola pesanan belanja kamu.</p>
+        </div>
+
+        <div className="order-empty">
+          <div className="order-empty-icon">🔒</div>
+          <h2>Silakan Login Terlebih Dahulu</h2>
+          <p>
+            Masuk ke akun Storeku kamu untuk melihat riwayat pesanan, mengubah alamat pengiriman, atau membatalkan pesanan.
+          </p>
+          <button
+            type="button"
+            className="primary-page-button"
+            onClick={onOpenLogin}
+          >
+            Masuk / Daftar Akun
+          </button>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="page-section">

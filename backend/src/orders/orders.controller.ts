@@ -9,12 +9,16 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  UseGuards,
 } from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
 import { UpdateOrderDto } from './dto/update-order.dto.js';
 import { OrdersService } from './orders.service.js';
 
+// Endpoint privat pesanan: wajib menyertakan header Authorization: Bearer <token>
 @Controller('orders')
+@UseGuards(JwtAuthGuard)
 export class OrdersController {
   // Dependency Injection: Controller menerima OrdersService via constructor
   constructor(private readonly ordersService: OrdersService) {}
