@@ -769,6 +769,8 @@ function App() {
             <OrderManagement
               orders={ordersList}
               authToken={authToken}
+              currentUser={currentUser}
+              productsList={productsList}
               onRefresh={() => fetchOrders()}
               onOpenLogin={() => setShowLogin(true)}
               isConnected={isOrdersConnected}

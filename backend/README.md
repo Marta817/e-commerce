@@ -22,6 +22,9 @@ Backend aplikasi e-commerce Storeku menggunakan NestJS, PostgreSQL dengan Prisma
    - `GET /products`, `GET /products/:id` - Publik (katalog toko)
    - `POST`, `PATCH`, `DELETE /products` - Privat (wajib Bearer token)
 
+4. **AI Assistant (`/ai` - Privat, wajib `Authorization: Bearer <token>`)**
+   - `POST /ai/parse-order` - Mengubah teks pesanan bebas menjadi draf JSON terstruktur via Gemini API (dilindungi `JwtAuthGuard`, `ThrottlerGuard`, DTO validasi, dan `normalize()`)
+
 ## Cara Menjalankan
 
 1. Install package:

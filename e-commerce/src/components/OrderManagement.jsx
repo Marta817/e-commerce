@@ -8,6 +8,7 @@ import {
   MapPin,
   FileText,
 } from "lucide-react";
+import AiOrderAssistant from "./AiOrderAssistant";
 
 const API_ORDERS_URL = "http://localhost:3000/orders";
 const STATUS_FILTERS = ["Semua", "Diproses", "Dikirim", "Selesai"];
@@ -15,6 +16,8 @@ const STATUS_FILTERS = ["Semua", "Diproses", "Dikirim", "Selesai"];
 export default function OrderManagement({
   orders,
   authToken,
+  currentUser,
+  productsList,
   onRefresh,
   onOpenLogin,
   isConnected,
@@ -276,6 +279,17 @@ export default function OrderManagement({
           </div>
         )}
       </div>
+
+      {/* Asisten Pesan Cepat AI (Human-in-the-Loop) */}
+      <AiOrderAssistant
+        authToken={authToken}
+        currentUser={currentUser}
+        productsList={productsList}
+        onOrderSaved={() => {
+          if (onRefresh) onRefresh();
+          fetchOrderStats();
+        }}
+      />
 
       {/* Ringkasan Statistik Pesanan (Endpoint GET /orders/stats) */}
       {orderStats && (
