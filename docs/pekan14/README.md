@@ -4,19 +4,18 @@
 
 # Tugas Pekan 14 - Deployment Aplikasi Web Full-Stack (Storeku)
 
-Link Repository GitHub: https://github.com/Marta817/e-commerce
-URL Frontend (Production): [Diisi setelah deploy Vercel/Netlify]
-URL Backend (Production): [Diisi setelah deploy Render/Railway]
-Health Check Backend: [Diisi URL Backend]/health
+Link GitHub: https://github.com/Marta817/e-commerce  
+URL Frontend: https://storeku-frontend.vercel.app  
+URL Backend: https://storeku-backend.vercel.app  
+Health Check Backend: https://storeku-backend.vercel.app/health  
 
----
+Di tugas pekan 14 ini saya men-deploy aplikasi e-commerce Storeku yang sudah dikerjakan sejak pekan 11 (JWT Auth + keamanan dasar) dan pekan 13 (fitur Asisten Pesan Cepat pakai Gemini AI). Frontend (`e-commerce/`) dan backend (`backend/`) saya deploy terpisah sebagai dua project di Vercel supaya masing-masing punya domain sendiri, sedangkan database PostgreSQL-nya pakai **Prisma Postgres**.
 
 ## 1. Audit Konfigurasi (Sebelum vs Sesudah)
 
-Sebelum deploy ke production, saya mengecek seluruh kode di folder `e-commerce/` dan `backend/` untuk mencari nilai yang masih hard-coded. Hasilnya ada beberapa bagian yang harus dipindahkan ke environment variable:
+Sebelum deploy, saya cek ulang semua kode frontend dan backend buat cari nilai yang masih ditulis langsung (hard-coded), lalu saya pindah ke environment variable:
 
-### a. URL Backend di Frontend (`http://localhost:3000`)
-Sebelumnya URL `http://localhost:3000` ditulis langsung di 4 file frontend (`App.jsx`, `LoginForm.jsx`, `OrderManagement.jsx`, dan `AiOrderAssistant.jsx`).
+- **URL Backend di Frontend**: sebelumnya `http://localhost:3000` masih ditulis langsung di `App.jsx`, `LoginForm.jsx`, `OrderManagement.jsx`, dan `AiOrderAssistant.jsx`.
 
 Sebelum (`e-commerce/src/components/LoginForm.jsx`):
 ```js
@@ -25,122 +24,88 @@ const API_AUTH_URL = "http://localhost:3000/auth";
 
 Sesudah (`e-commerce/src/config/api.js` dan `LoginForm.jsx`):
 ```js
-// e-commerce/src/config/api.js
 export const API_BASE_URL = (
   import.meta.env.VITE_API_URL || "http://localhost:3000"
 ).replace(/\/+$/, "");
 
-// e-commerce/src/components/LoginForm.jsx
-import { API_BASE_URL } from "../config/api";
+// dipakai di LoginForm.jsx
 const API_AUTH_URL = `${API_BASE_URL}/auth`;
 ```
 
-### b. Fallback JWT Secret yang Masih Hard-Coded
-Sebelumnya di `backend/src/auth/auth.module.ts` dan `jwt-auth.guard.ts` masih ada fallback string secret `'storeku_jwt_secret_key_2026'` kalau `JWT_SECRET` belum diatur, serta `expiresIn: '1d'` ditulis langsung.
+- **Fallback JWT Secret**: sebelumnya di `backend/src/auth/auth.module.ts` dan `jwt-auth.guard.ts` masih ada fallback string secret langsung di kode.
 
-Sebelum (`backend/src/auth/auth.module.ts` & `jwt-auth.guard.ts`):
+Sebelum:
 ```ts
 secret: process.env.JWT_SECRET || 'storeku_jwt_secret_key_2026',
 signOptions: { expiresIn: '1d' },
 ```
 
-Sesudah (`backend/src/config/env.ts`, `auth.module.ts`, & `jwt-auth.guard.ts`):
+Sesudah (`backend/src/config/env.ts` lalu dipanggil di `auth.module.ts` dan `jwt-auth.guard.ts`):
 ```ts
-// backend/src/config/env.ts
 export function getRequiredEnv(name: string): string {
   const value = process.env[name]?.trim();
-  if (!value) {
-    throw new Error(`Environment variable "${name}" wajib diisi sebelum server dijalankan.`);
-  }
+  if (!value) throw new Error(`Environment variable "${name}" wajib diisi.`);
   return value;
 }
-
-export function getJwtSecret(): string {
-  return getRequiredEnv('JWT_SECRET');
-}
 ```
 
-### c. CORS dan Port Host di `backend/src/main.ts`
-Sebelumnya CORS masih memakai `origin: true` (terbuka ke semua domain) dan server belum di-bind ke `0.0.0.0`.
+- **CORS dan Port**: sebelumnya di `backend/src/main.ts` CORS masih pakai `origin: true` (bebas dari domain mana saja) dan port ditulis langsung. Sekarang origin dibaca dari env `CORS_ORIGINS` dan port dibaca lewat `getServerPort()`.
 
-Sebelum (`backend/src/main.ts`):
+Sebelum:
 ```ts
-app.enableCors({
-  origin: true,
-  methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
-  allowedHeaders: 'Content-Type, Accept, Authorization',
-  credentials: true,
-});
-const port = process.env.PORT ?? 3000;
-await app.listen(port);
+app.enableCors({ origin: true, credentials: true });
 ```
 
-Sesudah (`backend/src/main.ts`):
+Sesudah:
 ```ts
-const allowedOrigins = getCorsOrigins(); // baca dari env CORS_ORIGINS
+const allowedOrigins = getCorsOrigins();
 app.enableCors({
   origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin)) {
-      callback(null, true);
-    } else {
-      callback(new Error(`Origin ${origin} tidak diizinkan oleh kebijakan CORS`));
-    }
+    if (!origin || allowedOrigins.includes(origin)) callback(null, true);
+    else callback(new Error(`Origin ${origin} tidak diizinkan oleh kebijakan CORS`));
   },
   methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
   allowedHeaders: 'Content-Type, Accept, Authorization',
   credentials: true,
 });
-const port = getServerPort();
-await app.listen(port, '0.0.0.0');
 ```
 
-### d. Connection String Database & API Key AI
-- `DATABASE_URL` sekarang divalidasi lewat `getRequiredEnv('DATABASE_URL')` di `backend/src/prisma/prisma.service.ts` supaya server langsung berhenti dengan pesan jelas kalau lupa diisi di dashboard hosting.
-- `GEMINI_API_KEY` dan `GEMINI_MODEL` sudah berada di `backend/.env` (dibaca di `backend/src/ai/ai.service.ts`) dan file `.env` masuk `.gitignore`.
+- **Database URL dan Gemini API Key**: `DATABASE_URL` sekarang wajib lewat `getRequiredEnv('DATABASE_URL')` di `prisma.service.ts`, sedangkan `GEMINI_API_KEY` dan `GEMINI_MODEL` tetap diambil dari `process.env` di `ai.service.ts`. File `backend/.env` sudah masuk `.gitignore` jadi nggak pernah naik ke GitHub, semua nilainya saya isi langsung di menu Environment Variables Vercel.
 
-### Risiko Jika Nilai Rahasia Tertinggal di Repository Publik
-Kalau `JWT_SECRET` (atau fallback string-nya) tertinggal di repo publik, siapa pun yang melihat kode GitHub bisa membuat dan menandatangani token JWT palsu sendiri lalu masuk sebagai user mana saja tanpa tahu passwordnya. Kalau `DATABASE_URL` ikut ter-push, orang asing bisa langsung mengakses, mengubah, atau menghapus data di database production. Kalau `GEMINI_API_KEY` ikut ter-push, orang lain bisa memakai kuota API key saya sampai habis atau diblokir oleh Google. Sedangkan kalau `http://localhost:3000` tidak diganti ke `VITE_API_URL`, frontend di domain publik akan gagal total karena browser pengguna akan mencari server di laptop mereka sendiri.
-
----
+Kalau nilai-nilai rahasia tadi sampai ketinggalan di repo publik, bahayanya lumayan serius. Kalau `JWT_SECRET` bocor, siapa aja yang lihat GitHub saya bisa bikin token JWT palsu sendiri lalu masuk ke akun user lain. Kalau `DATABASE_URL` ikut ke-push, orang asing bisa langsung buka atau hapus isi tabel `users`, `orders`, dan `products` di database production. Kalau `GEMINI_API_KEY` bocor, kuota API AI saya bisa dipakai orang lain sampai habis atau diblokir Google. Sementara kalau `localhost:3000` nggak dipindah ke `VITE_API_URL`, web yang sudah online pasti error terus karena browser pengunjung malah nyari server di laptop mereka sendiri.
 
 ## 2. Database Production dan Perbedaan Migrasi
 
-Untuk production saya menggunakan database PostgreSQL terkelola (Neon / Render Managed PostgreSQL) yang sudah dilengkapi koneksi SSL dan otomatis aktif 24 jam tanpa perlu mengurus server database manual.
+Untuk database production saya memakai **Prisma Postgres** (managed PostgreSQL di region Asia Pacific Singapore dengan koneksi SSL `?sslmode=require`). Awalnya sempat mau pakai Supabase tapi akun saya sudah mentok limit 2 project gratis, jadi akhirnya pindah ke Prisma Postgres yang gratis tanpa kartu kredit dan langsung cocok sama Prisma 7.
 
-Perbedaan perlakuan migrasi di lokal dibanding production:
-- Saat pengembangan lokal, saya memakai `npx prisma migrate dev`. Perintah ini membuat file migrasi baru dari perubahan `schema.prisma`, mengecek shadow database, dan bisa menawarkan reset database jika ada bentrok riwayat migrasi.
-- Di lingkungan production, saya memakai `npx prisma migrate deploy` (dipasang di script `start:render` pada `backend/package.json`). Perintah ini hanya menjalankan file migrasi SQL yang sudah ada di folder `prisma/migrations/` secara berurutan tanpa pernah membuat file baru dan tanpa pernah me-reset atau menghapus data pengguna yang sudah tersimpan.
-
----
+Bedanya migrasi di lokal sama di production:
+- Di lokal saya pakai `npx prisma migrate dev`, karena masih sering ubah-ubah `schema.prisma` dan butuh bikin file migrasi baru secara otomatis (kadang juga bisa reset database kalau riwayat migrasinya bentrok).
+- Di production saya pakai `npx prisma migrate deploy` (saya taruh di Build Command Vercel: `npx prisma generate && npx prisma migrate deploy && npx prisma db seed && npm run build`). Perintah ini cuma menjalankan file SQL yang sudah ada di folder `prisma/migrations/` secara berurutan tanpa pernah bikin file baru dan tanpa pernah nge-reset data user yang sudah masuk. Script seed-nya juga sudah saya buat aman pakai `upsert`, jadi nggak bikin data dobel pas redeploy.
 
 ## 3. Konfigurasi CORS Lintas Origin
 
-Karena frontend di-host di domain publik (Vercel) dan backend di domain berbeda (Render), browser menganggapnya lintas origin (*cross-origin*). Supaya request `GET`, `POST`, `PATCH`, `DELETE` yang membawa header `Authorization: Bearer` tetap berhasil tanpa CORS error, saya mengatur 3 hal di `backend/src/main.ts`:
-1. Whitelist `origin` yang dibaca dari environment variable `CORS_ORIGINS` (diisi URL domain frontend production, bukan wildcard sembarangan).
-2. Mengizinkan header `Authorization` pada `allowedHeaders: 'Content-Type, Accept, Authorization'` agar preflight `OPTIONS` tidak memblokir token JWT.
-3. Mengizinkan method `GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS` serta `credentials: true`.
+Karena frontend ada di `https://storeku-frontend.vercel.app` dan backend di `https://storeku-backend.vercel.app`, browser menganggapnya beda origin. Supaya request dari React (termasuk yang bawa header `Authorization: Bearer`) tetap jalan tanpa error CORS, di dashboard Vercel `storeku-backend` saya isi `CORS_ORIGINS=https://storeku-frontend.vercel.app,http://localhost:5173`. Lalu di `backend/src/main.ts`, `app.enableCors()` saya set untuk ngecek origin yang masuk terhadap daftar itu, mengizinkan header `Content-Type, Accept, Authorization`, method `GET` sampai `OPTIONS`, dan `credentials: true`. Di screenshot tab Network no. 4 kelihatan request ke `https://storeku-backend.vercel.app/orders` langsung dapat `200 OK` dengan header `Access-Control-Allow-Origin: https://storeku-frontend.vercel.app`.
 
----
+## 4. Kendala Saat Deploy
 
-## 4. Kendala Saat Deploy & Analisis Akar Masalah
+Pas deploy sendiri ke Vercel, ada dua kendala yang beneran saya temui padahal di laptop jalan normal:
 
-[Akan diisi sesuai kendala nyata yang ditemui saat proses deploy live ke Neon + Render + Vercel]
+1. **Build gagal di `helmet` (Kategori: Build)**  
+   Waktu pertama import folder `backend`, Vercel sempat salah baca presetnya jadi `Vite` (karena ada package `vite` bawaan `vitest` di `devDependencies`), jadi harus saya ubah manual ke `NestJS`. Setelah diganti, migrasi Prisma Postgres dan seed langsung berhasil, tapi di langkah akhir build TypeScript Vercel muncul error `TS2349: This expression is not callable` di baris `helmet(...)` pada `src/main.ts`. Setelah saya cek, file tipe `.d.cts` milik `helmet` v9 dibaca sebagai objek namespace oleh TypeScript di server build Vercel. Akhirnya saya buatkan fungsi kecil `resolveHelmet()` bertipe eksplisit di `backend/src/main.ts` (sekalian rapikan import `bcrypt` jadi `import * as bcrypt`) dan build pun langsung lolos.
 
----
+2. **Backend kena `500 FUNCTION_INVOCATION_FAILED` (Kategori: Karakteristik Platform)**  
+   Begitu status deploy sudah `Ready`, pas saya buka `/health` ternyata muncul error 500. Saya cek di menu Runtime Logs Vercel dan nemu pesan `ERR_REQUIRE_ESM: require() of ES Module @nestjs/common/index.js from @nestjs/throttler/dist/throttler.decorator.js not supported`. Rupanya semua package `@nestjs/*` versi 12 sudah pakai format ESM, cuma `@nestjs/throttler` v6 yang masih CommonJS dan manggil `require('@nestjs/common')`. Di laptop saya pakai Node.js v24 jadi lolos-los saja, tapi runtime serverless Vercel (`/opt/rust/nodejs.js`) menolak `require()` ke modul ESM. Solusinya, saya ganti `@nestjs/throttler` dengan guard rate limiting pure-ESM sendiri di `backend/src/common/guards/rate-limit.guard.ts` dengan aturan batas yang sama (login maks 5x/menit -> 429, AI maks 15x/menit). Sebelum push ulang saya tes dulu pakai `node --no-experimental-require-module` dan `npm run test:auth`, lalu setelah deploy ulang semua fitur langsung jalan normal.
 
-## 5. Screenshot Bukti Deployment Production
+## 5. Screenshot Bukti Deployment
 
-Semua screenshot disimpan di folder `docs/pekan14/screenshots/`:
-
-### 1. Aplikasi Frontend Berjalan di Domain Publik (HTTPS)
+### 1. Frontend Storeku Aktif di Domain Publik (`storeku-frontend.vercel.app`)
 ![01 - Frontend Production](screenshots/01-frontend-production.png)
 
-### 2. Endpoint Backend Aktif di Domain Publik (`/health` & `/products`)
+### 2. Backend Health Check Aktif di Domain Publik (`storeku-backend.vercel.app/health`)
 ![02 - Backend Production](screenshots/02-backend-production.png)
 
-### 3. Fitur Asisten AI Berjalan di Production (Human-in-the-Loop)
+### 3. Fitur Asisten Pesan Cepat (AI) Berjalan di Production
 ![03 - Fitur AI Production](screenshots/03-ai-production.png)
 
-### 4. Bukti Komunikasi Lintas Origin Tanpa CORS Error (Tab Network Browser)
-![04 - CORS Network Tab](screenshots/04-cors-network.png)
-
+### 4. Bukti Komunikasi Lintas Origin Tanpa CORS Error (Tab Network)
+![04 - CORS Network Tab](screenshots/04-cors-network.jpg)
