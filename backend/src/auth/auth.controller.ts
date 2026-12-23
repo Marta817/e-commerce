@@ -8,7 +8,10 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import {
+  RateLimit,
+  RateLimitGuard,
+} from '../common/guards/rate-limit.guard.js';
 import { AuthService } from './auth.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
@@ -23,8 +26,8 @@ export class AuthController {
 
   // Registrasi akun baru (dibatasi rate limit maks 10x per menit)
   @Post('register')
-  @UseGuards(ThrottlerGuard)
-  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @UseGuards(RateLimitGuard)
+  @RateLimit({ limit: 10, ttl: 60000 })
   @HttpCode(HttpStatus.CREATED)
   register(@Body() registerDto: RegisterDto) {
     return this.authService.register(registerDto);
@@ -32,8 +35,8 @@ export class AuthController {
 
   // Login (rate limit maks 5 percobaan per menit -> ke-6 kena 429 Too Many Requests)
   @Post('login')
-  @UseGuards(ThrottlerGuard)
-  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @UseGuards(RateLimitGuard)
+  @RateLimit({ limit: 5, ttl: 60000 })
   @HttpCode(HttpStatus.OK)
   login(@Body() loginDto: LoginDto) {
     return this.authService.login(loginDto);

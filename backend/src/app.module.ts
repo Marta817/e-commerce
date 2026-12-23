@@ -1,5 +1,4 @@
 import { Module } from '@nestjs/common';
-import { ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { AiModule } from './ai/ai.module.js';
@@ -10,13 +9,6 @@ import { OrdersModule } from './orders/orders.module.js';
 
 @Module({
   imports: [
-    // Rate limiting: maksimal 5 percobaan dalam 60 detik pada endpoint yang dijaga ThrottlerGuard
-    ThrottlerModule.forRoot([
-      {
-        ttl: 60000,
-        limit: 5,
-      },
-    ]),
     PrismaModule,
     AuthModule,
     AiModule,
