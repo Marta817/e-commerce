@@ -1,9 +1,14 @@
 import 'dotenv/config';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import helmet from 'helmet';
+import * as helmetModule from 'helmet';
 import { AppModule } from './app.module.js';
 import { getCorsOrigins, getServerPort } from './config/env.js';
+
+const helmet =
+  typeof helmetModule.default === 'function'
+    ? helmetModule.default
+    : (helmetModule as unknown as typeof helmetModule.default);
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -47,9 +52,8 @@ async function bootstrap() {
   );
 
   const port = getServerPort();
-  // Bind ke 0.0.0.0 supaya bisa diakses di lingkungan container/cloud (Render/Railway)
-  await app.listen(port, '0.0.0.0');
+  await app.listen(port);
   console.log(`Backend NestJS berjalan di port ${port} (CORS origins: ${allowedOrigins.join(', ')})`);
 }
 
-await bootstrap();
+void bootstrap();
