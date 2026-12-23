@@ -1,14 +1,31 @@
 import 'dotenv/config';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import * as helmetModule from 'helmet';
+import type { HelmetOptions } from 'helmet';
 import { AppModule } from './app.module.js';
 import { getCorsOrigins, getServerPort } from './config/env.js';
 
-const helmet =
-  typeof helmetModule.default === 'function'
-    ? helmetModule.default
-    : (helmetModule as unknown as typeof helmetModule.default);
+type HelmetFactory = (
+  options?: Readonly<HelmetOptions>,
+) => (
+  req: IncomingMessage,
+  res: ServerResponse,
+  next: (err?: unknown) => void,
+) => void;
+
+function resolveHelmet(mod: unknown): HelmetFactory {
+  if (typeof mod === 'function') {
+    return mod as HelmetFactory;
+  }
+  if (mod && typeof mod === 'object' && 'default' in mod) {
+    return resolveHelmet((mod as { default: unknown }).default);
+  }
+  throw new Error('Gagal memuat middleware helmet');
+}
+
+const helmet = resolveHelmet(helmetModule);
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
