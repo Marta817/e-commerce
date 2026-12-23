@@ -9,4 +9,14 @@ export class AppController {
   getHello(): string {
     return this.appService.getHello();
   }
+
+  // Endpoint health check ringan untuk memastikan server production aktif
+  @Get('health')
+  getHealth() {
+    return {
+      status: 'ok',
+      service: 'storeku-backend',
+      timestamp: new Date().toISOString(),
+    };
+  }
 }

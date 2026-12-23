@@ -9,8 +9,9 @@ import {
   FileText,
 } from "lucide-react";
 import AiOrderAssistant from "./AiOrderAssistant";
+import { API_BASE_URL } from "../config/api";
 
-const API_ORDERS_URL = "http://localhost:3000/orders";
+const API_ORDERS_URL = `${API_BASE_URL}/orders`;
 const STATUS_FILTERS = ["Semua", "Diproses", "Dikirim", "Selesai"];
 
 export default function OrderManagement({

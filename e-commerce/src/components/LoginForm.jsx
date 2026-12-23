@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { API_BASE_URL } from "../config/api";
 
-const API_AUTH_URL = "http://localhost:3000/auth";
+const API_AUTH_URL = `${API_BASE_URL}/auth`;
 
 function LoginForm({ onBack, onLoginSuccess, t }) {
   const [mode, setMode] = useState("login"); // "login" | "register"

@@ -3,6 +3,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import helmet from 'helmet';
 import { AppModule } from './app.module.js';
+import { getCorsOrigins, getServerPort } from './config/env.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -14,9 +15,20 @@ async function bootstrap() {
     }),
   );
 
-  // Mengaktifkan CORS agar frontend React dapat mengirim header Authorization: Bearer <token>
+  // Whitelist CORS dari environment variable CORS_ORIGINS (dipisahkan koma)
+  const allowedOrigins = getCorsOrigins();
   app.enableCors({
-    origin: true,
+    origin: (
+      origin: string | undefined,
+      callback: (err: Error | null, allow?: boolean) => void,
+    ) => {
+      // Request tanpa header Origin (misalnya REST Client / curl / health check) tetap diizinkan
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error(`Origin ${origin} tidak diizinkan oleh kebijakan CORS`));
+      }
+    },
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     allowedHeaders: 'Content-Type, Accept, Authorization',
     credentials: true,
@@ -25,18 +37,19 @@ async function bootstrap() {
   // Mengaktifkan ValidationPipe secara global untuk validasi DTO
   app.useGlobalPipes(
     new ValidationPipe({
-      whitelist: true, // Hapus properti yang tidak ada di DTO
-      forbidNonWhitelisted: true, // Tolak request jika ada properti tak dikenal
-      transform: true, // Otomatis transform payload ke instance DTO
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
       transformOptions: {
         enableImplicitConversion: true,
       },
     }),
   );
 
-  const port = process.env.PORT ?? 3000;
-  await app.listen(port);
-  console.log(`Backend NestJS berjalan di: http://localhost:${port}`);
+  const port = getServerPort();
+  // Bind ke 0.0.0.0 supaya bisa diakses di lingkungan container/cloud (Render/Railway)
+  await app.listen(port, '0.0.0.0');
+  console.log(`Backend NestJS berjalan di port ${port} (CORS origins: ${allowedOrigins.join(', ')})`);
 }
 
 await bootstrap();

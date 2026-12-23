@@ -12,6 +12,7 @@ import OrderManagement from "./components/OrderManagement";
 import LoginForm from "./components/LoginForm";
 import HelpCenterModal from "./components/HelpCenterModal";
 import { translations } from "./utils/translations";
+import { API_BASE_URL } from "./config/api";
 
 import products from "./data/product";
 
@@ -134,7 +135,7 @@ function App() {
 
   const fetchProducts = async () => {
     try {
-      const res = await fetch("http://localhost:3000/products");
+      const res = await fetch(`${API_BASE_URL}/products`);
       if (res.ok) {
         const data = await res.json();
         setProductsList(data);
@@ -154,7 +155,7 @@ function App() {
 
     try {
       setIsLoadingOrders(true);
-      const res = await fetch("http://localhost:3000/orders", {
+      const res = await fetch(`${API_BASE_URL}/orders`, {
         headers: {
           Authorization: `Bearer ${activeToken}`,
         },
@@ -300,7 +301,7 @@ function App() {
     };
 
     try {
-      const response = await fetch("http://localhost:3000/orders", {
+      const response = await fetch(`${API_BASE_URL}/orders`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -325,7 +326,7 @@ function App() {
       await fetchOrders();
       handlePageChange("pemesanan");
     } catch (err) {
-      setOrderError("Gagal terhubung ke server backend NestJS di http://localhost:3000.");
+      setOrderError("Gagal terhubung ke server backend. Pastikan server sedang aktif.");
     } finally {
       setIsSubmittingOrder(false);
     }

@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Sparkles, CheckCircle2, AlertTriangle, AlertCircle } from "lucide-react";
+import { API_BASE_URL } from "../config/api";
 
-const API_AI_URL = "http://localhost:3000/ai/parse-order";
-const API_ORDERS_URL = "http://localhost:3000/orders";
+const API_AI_URL = `${API_BASE_URL}/ai/parse-order`;
+const API_ORDERS_URL = `${API_BASE_URL}/orders`;
 
 export default function AiOrderAssistant({
   authToken,
